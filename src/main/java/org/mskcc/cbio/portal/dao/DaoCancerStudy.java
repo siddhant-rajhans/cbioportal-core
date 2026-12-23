@@ -502,6 +502,7 @@ public final class DaoCancerStudy {
             ClickHouseBulkDeleter.getBulkDeleter("sample_profile", "genetic_profile_id").addIds(geneticProfileIds);
             ClickHouseBulkDeleter.getBulkDeleter("mutation", "genetic_profile_id").addIds(geneticProfileIds);
             ClickHouseBulkDeleter.getBulkDeleter("alteration_driver_annotation", "genetic_profile_id").addIds(geneticProfileIds);
+            ClickHouseBulkDeleter.getBulkDeleter("allele_specific_copy_number", "genetic_profile_id").addIds(geneticProfileIds);
             ClickHouseBulkDeleter.getBulkDeleter("mutation_count_by_keyword", "genetic_profile_id").addIds(geneticProfileIds);
             ClickHouseBulkDeleter.getBulkDeleter("structural_variant", "genetic_profile_id").addIds(geneticProfileIds);
             ClickHouseBulkDeleter.getBulkDeleter("genetic_profile_link", "referred_genetic_profile_id").addIds(geneticProfileIds);

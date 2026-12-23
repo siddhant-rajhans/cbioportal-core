@@ -5,18 +5,23 @@
 package org.mskcc.cbio.portal.integrationTest.incremental;
 
 import java.io.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.junit.Before;
 import org.junit.runner.RunWith;
 import org.junit.Test;
+import org.mskcc.cbio.portal.dao.ClickHouseConstraintChecker;
 import org.mskcc.cbio.portal.dao.DaoCancerStudy;
 import org.mskcc.cbio.portal.dao.DaoException;
 import org.mskcc.cbio.portal.dao.DaoGenePanel;
 import org.mskcc.cbio.portal.dao.DaoGeneticProfile;
 import org.mskcc.cbio.portal.dao.DaoSample;
 import org.mskcc.cbio.portal.dao.DaoSampleProfile;
+import org.mskcc.cbio.portal.dao.JdbcUtil;
 import org.mskcc.cbio.portal.model.CancerStudy;
 import org.mskcc.cbio.portal.model.ExtendedMutation;
 import org.mskcc.cbio.portal.model.GenePanel;
@@ -145,6 +150,96 @@ public class TestIncrementalMutationsImport extends IntegrationTestBase {
 
             assertEquals("Mutations of the sample after upload " + upload, 3,
                     getMutations(mutationGeneticProfile.getGeneticProfileId(), mutationDataSample.getInternalId()).size());
+        }
+    }
+
+    /**
+     * Test that a mutation gets the allele specific copy number of its row in the file,
+     * also when its event is new or the file repeats the mutation.
+     */
+    @Test
+    public void testAlleleSpecificCopyNumbersOfNewMutations() throws DaoException, SQLException {
+        importMutationsWithAlleleSpecificCopyNumbers();
+
+        // C61G is an event of seed_mini.sql, E17K is new and has three rows in the file, of which the validated one is kept
+        assertEquals(List.of("C61G 4", "E17K 3"), getTotalCopyNumbers());
+    }
+
+    /**
+     * Test that uploading the sample again replaces its allele specific copy numbers, although ClickHouse skips
+     * repeated inserts.
+     */
+    @Test
+    public void testAlleleSpecificCopyNumbersAfterSecondUpload() throws DaoException, SQLException {
+        skipRepeatedInserts("allele_specific_copy_number");
+        importMutationsWithAlleleSpecificCopyNumbers();
+        importMutationsWithAlleleSpecificCopyNumbers();
+
+        assertEquals(List.of("C61G 4", "E17K 3"), getTotalCopyNumbers());
+    }
+
+    /**
+     * Test that uploading the sample also removes its allele specific copy numbers that were stored with event id 0.
+     */
+    @Test
+    public void testUploadRemovesAlleleSpecificCopyNumbersWithEventIdZero() throws DaoException, SQLException {
+        GeneticProfile mutationGeneticProfile = DaoGeneticProfile.getGeneticProfileByStableId("study_tcga_pub_mutations");
+        Sample mutationDataSample = DaoSample.getSampleByCancerStudyAndSampleId(cancerStudy.getInternalId(), "TCGA-A1-A0SH-01");
+        try (Connection con = JdbcUtil.getDataSource().getConnection();
+             PreparedStatement pstmt = con.prepareStatement(
+                 "INSERT INTO allele_specific_copy_number (mutation_event_id, genetic_profile_id, sample_id, total_copy_number) VALUES (0, ?, ?, 2)")) {
+            pstmt.setInt(1, mutationGeneticProfile.getGeneticProfileId());
+            pstmt.setInt(2, mutationDataSample.getInternalId());
+            pstmt.executeUpdate();
+        }
+
+        importMutationsWithAlleleSpecificCopyNumbers();
+
+        // no record is left that refers to a missing event
+        assertEquals(List.of(), ClickHouseConstraintChecker.findForeignKeyViolations().stream()
+                .filter(violation -> violation.refererTable().equals("allele_specific_copy_number"))
+                .collect(Collectors.toList()));
+    }
+
+    private static void importMutationsWithAlleleSpecificCopyNumbers() throws DaoException {
+        File singleTcgaSampleFolder = new File("src/test/resources/incremental/update_mutation_data_ascn/");
+        File metaFile = new File(singleTcgaSampleFolder, "meta_mutations.txt");
+        File dataFile = new File(singleTcgaSampleFolder, "data_mutations_extended.txt");
+
+        ImportProfileData importProfileData = new ImportProfileData(new String[] {
+                "--loadMode", "bulkLoad",
+                "--meta", metaFile.getAbsolutePath(),
+                "--data", dataFile.getAbsolutePath(),
+                "--overwrite-existing",
+        });
+        importProfileData.run();
+    }
+
+    /**
+     * Get "protein change, total copy number" of each mutation of the sample, joined like the portal does.
+     */
+    private List<String> getTotalCopyNumbers() throws DaoException, SQLException {
+        GeneticProfile mutationGeneticProfile = DaoGeneticProfile.getGeneticProfileByStableId("study_tcga_pub_mutations");
+        Sample mutationDataSample = DaoSample.getSampleByCancerStudyAndSampleId(cancerStudy.getInternalId(), "TCGA-A1-A0SH-01");
+
+        try (Connection con = JdbcUtil.getDataSource().getConnection();
+             PreparedStatement pstmt = con.prepareStatement(
+                 "SELECT mutation_event.protein_change, allele_specific_copy_number.total_copy_number FROM mutation " +
+                 "INNER JOIN mutation_event ON mutation.mutation_event_id = mutation_event.mutation_event_id " +
+                 "LEFT JOIN allele_specific_copy_number ON mutation.mutation_event_id = allele_specific_copy_number.mutation_event_id " +
+                 "AND mutation.genetic_profile_id = allele_specific_copy_number.genetic_profile_id " +
+                 "AND mutation.sample_id = allele_specific_copy_number.sample_id " +
+                 "WHERE mutation.genetic_profile_id = ? AND mutation.sample_id = ?")) {
+            pstmt.setInt(1, mutationGeneticProfile.getGeneticProfileId());
+            pstmt.setInt(2, mutationDataSample.getInternalId());
+            List<String> totalCopyNumbers = new ArrayList<>();
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    totalCopyNumbers.add(rs.getString(1) + " " + rs.getString(2));
+                }
+            }
+            Collections.sort(totalCopyNumbers);
+            return totalCopyNumbers;
         }
     }
 

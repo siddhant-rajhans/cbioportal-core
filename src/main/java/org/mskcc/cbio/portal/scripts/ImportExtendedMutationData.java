@@ -10,11 +10,9 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -124,7 +122,7 @@ public class ImportExtendedMutationData {
         ProgressMonitor.setCurrentMessage("Loaded " + existingEvents.size() + " existing mutation events.");
         Set<MutationEvent> newEvents = new HashSet<MutationEvent>();
         Map<ExtendedMutation,ExtendedMutation> mutations = new HashMap<ExtendedMutation,ExtendedMutation>();
-        List<AlleleSpecificCopyNumber> ascnRecords = new ArrayList<AlleleSpecificCopyNumber>();
+        Map<ExtendedMutation,AlleleSpecificCopyNumber> ascnRecords = new HashMap<ExtendedMutation,AlleleSpecificCopyNumber>();
         DaoGeneOptimized daoGene = DaoGeneOptimized.getInstance();
         try (
                 FileReader reader = new FileReader(mutationFile);
@@ -376,10 +374,9 @@ public class ImportExtendedMutationData {
                         } else {
                             mutations.put(mutation,mutation);
                         }
-                        // update ascn object with mutation unique key details
-                        if (ascn != null){
-                            ascn.updateAscnUniqueKeyDetails(mutation);
-                            ascnRecords.add(ascn);
+                        // keep the ascn record of the row that was kept for this mutation
+                        if (ascn != null && mutations.get(mutation) == mutation) {
+                            ascnRecords.put(mutation, ascn);
                         }
                         //keep track:
                         sampleSet.add(sample.getStableId());
@@ -406,7 +403,10 @@ public class ImportExtendedMutationData {
                 throw ex;
             }
         }
-        for (AlleleSpecificCopyNumber ascn : ascnRecords) {
+        for (Map.Entry<ExtendedMutation,AlleleSpecificCopyNumber> entry : ascnRecords.entrySet()) {
+            AlleleSpecificCopyNumber ascn = entry.getValue();
+            // update ascn object with mutation unique key details (addMutationEvent has set the id of new events)
+            ascn.updateAscnUniqueKeyDetails(entry.getKey());
             try {
                 DaoAlleleSpecificCopyNumber.addAlleleSpecificCopyNumber(ascn);
             } catch (DaoException ex) {
