@@ -47,6 +47,7 @@ public final class DaoMutation {
     private static final String MUTATION_COUNT_ATTR_ID = "MUTATION_COUNT";
     private static final String DELETE_ALTERATION_DRIVER_ANNOTATION = "DELETE from alteration_driver_annotation WHERE genetic_profile_id=? and sample_id=?";
     private static final String DELETE_MUTATION = "DELETE from mutation WHERE genetic_profile_id=? and sample_id=?";
+    private static final String DELETE_ALLELE_SPECIFIC_COPY_NUMBER = "DELETE from allele_specific_copy_number WHERE genetic_profile_id=? and sample_id=?";
 
     public static void addMutation(ExtendedMutation mutation) throws DaoException {
         if (!ClickHouseBulkLoader.isBulkLoad()) {
@@ -1408,6 +1409,11 @@ public final class DaoMutation {
             pstmt.executeUpdate();
 
             pstmt = con.prepareStatement(DELETE_MUTATION);
+            pstmt.setLong(1, geneticProfileId);
+            pstmt.setLong(2, internalSampleId);
+            pstmt.executeUpdate();
+
+            pstmt = con.prepareStatement(DELETE_ALLELE_SPECIFIC_COPY_NUMBER);
             pstmt.setLong(1, geneticProfileId);
             pstmt.setLong(2, internalSampleId);
             pstmt.executeUpdate();

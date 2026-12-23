@@ -9,6 +9,7 @@ package org.mskcc.cbio.portal.integrationTest.dao;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mskcc.cbio.portal.dao.DaoAlleleSpecificCopyNumber;
 import org.mskcc.cbio.portal.dao.DaoCancerStudy;
 import org.mskcc.cbio.portal.dao.DaoException;
 import org.mskcc.cbio.portal.dao.DaoGeneticProfile;
@@ -17,6 +18,7 @@ import org.mskcc.cbio.portal.dao.JdbcUtil;
 import org.mskcc.cbio.portal.dao.ClickHouseBulkDeleter;
 import org.mskcc.cbio.portal.dao.ClickHouseBulkLoader;
 import org.mskcc.cbio.portal.dao.DaoResourceData;
+import org.mskcc.cbio.portal.model.AlleleSpecificCopyNumber;
 import org.mskcc.cbio.portal.model.CancerStudy;
 import org.mskcc.cbio.portal.model.GeneticProfile;
 import org.springframework.test.context.ContextConfiguration;
@@ -28,6 +30,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -121,6 +124,33 @@ public class TestDaoCancerStudyDelete extends AbstractDaoDeleteTest {
 
         assertEquals("resource rows should go with the study",
             0L, countRowsWhereEq("resource", "cancer_study_id", studyId));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testDeleteCancerStudy_alleleSpecificCopyNumberRowsAreGone() throws Exception {
+        int profileId = DaoGeneticProfile.getGeneticProfileByStableId("study_tcga_pub_mutations").getGeneticProfileId();
+        AlleleSpecificCopyNumber ascn = new AlleleSpecificCopyNumber(Map.of("total_copy_number", 3));
+        ascn.setMutationEventId(2038);
+        ascn.setGeneticProfileId(profileId);
+        ascn.setSampleId(DaoSample.getSampleByCancerStudyAndSampleId(studyId, "TCGA-A1-A0SH-01").getInternalId());
+        boolean bulkLoadWasOn = ClickHouseBulkLoader.isBulkLoad();
+        ClickHouseBulkLoader.bulkLoadOn();
+        try {
+            DaoAlleleSpecificCopyNumber.addAlleleSpecificCopyNumber(ascn);
+            ClickHouseBulkLoader.flushAll();
+        } finally {
+            if (!bulkLoadWasOn) {
+                ClickHouseBulkLoader.bulkLoadOff();
+            }
+        }
+        assertEquals("fixture must have written an allele specific copy number row",
+            1L, countRowsWhereEq("allele_specific_copy_number", "genetic_profile_id", profileId));
+
+        DaoCancerStudy.deleteCancerStudy(studyId);
+
+        assertEquals("allele specific copy number rows should go with the study",
+            0L, countRowsWhereEq("allele_specific_copy_number", "genetic_profile_id", profileId));
     }
 
     @Test

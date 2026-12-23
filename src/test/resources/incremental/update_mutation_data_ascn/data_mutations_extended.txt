@@ -1,0 +1,5 @@
+Hugo_Symbol	Entrez_Gene_Id	Center	NCBI_Build	Chromosome	Start_Position	End_Position	Variant_Classification	Reference_Allele	Tumor_Seq_Allele1	Tumor_Seq_Allele2	Tumor_Sample_Barcode	Validation_Status	Mutation_Status	HGVSp_Short	ASCN.CLONAL	ASCN.TOTAL_COPY_NUMBER
+AKT1	207	broad.mit.edu	GRCh37	14	105246551	105246551	Missense_Mutation	C	C	T	TCGA-A1-A0SH-01	Unknown	SOMATIC	E17K	SUBCLONAL	2
+AKT1	207	broad.mit.edu	GRCh37	14	105246551	105246551	Missense_Mutation	C	C	T	TCGA-A1-A0SH-01	Valid	SOMATIC	E17K	CLONAL	3
+AKT1	207	broad.mit.edu	GRCh37	14	105246551	105246551	Missense_Mutation	C	C	T	TCGA-A1-A0SH-01	Unknown	SOMATIC	E17K	SUBCLONAL	5
+BRCA1	672	broad.mit.edu	GRCh37	17	41258504	41258504	Missense_Mutation	A	A	C	TCGA-A1-A0SH-01	Unknown	GERMLINE	C61G	CLONAL	4
