@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Minimal bulk loader that buffers rows in memory and streams them to ClickHouse via
@@ -115,7 +116,11 @@ public class ClickHouseBulkLoader {
 
     private String buildInsertStatement(List<String> columnNames) {
         final String columnsClause = columnNames.isEmpty() ? "" : " (" + String.join(",", columnNames) + ")";
-        return "INSERT INTO " + tableName + columnsClause + " FORMAT TSVWithNames";
+        // ClickHouse skips an insert that repeats a recent one, even if its rows were deleted in between.
+        // This is the default for replicated tables, such as those of ClickHouse Cloud. The importer deletes
+        // rows and inserts them again, so each insert gets a token of its own.
+        return "INSERT INTO " + tableName + columnsClause
+            + " SETTINGS insert_deduplication_token = '" + UUID.randomUUID() + "' FORMAT TSVWithNames";
     }
 
     private List<String> resolveColumnNames(Connection con) throws SQLException, DaoException {
