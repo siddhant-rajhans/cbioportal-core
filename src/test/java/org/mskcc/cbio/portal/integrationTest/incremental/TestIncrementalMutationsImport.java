@@ -5,6 +5,7 @@
 package org.mskcc.cbio.portal.integrationTest.incremental;
 
 import java.io.*;
+import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.junit.Before;
@@ -122,6 +123,29 @@ public class TestIncrementalMutationsImport extends IntegrationTestBase {
         assertEquals("Sample profile has to point to TSTGNPNLMUTEXT panel",
                 genePanel.getInternalId(),
                 DaoSampleProfile.getPanelId(mutationDataSample.getInternalId(), mutationGeneticProfile.getGeneticProfileId()));
+    }
+
+    /**
+     * Test that uploading the same file again keeps its mutations, although ClickHouse skips repeated inserts.
+     */
+    @Test
+    public void testUploadSameMutationProfileDataTwice() throws DaoException, SQLException {
+        skipRepeatedInserts("mutation");
+        GeneticProfile mutationGeneticProfile = DaoGeneticProfile.getGeneticProfileByStableId("study_tcga_pub_mutations");
+        Sample mutationDataSample = DaoSample.getSampleByCancerStudyAndSampleId(cancerStudy.getInternalId(), "TCGA-A1-A0SE-01");
+        File dataFolder = new File("src/test/resources/incremental/insert_mutation_data/");
+
+        for (int upload = 1; upload <= 2; upload++) {
+            new ImportProfileData(new String[] {
+                    "--loadMode", "bulkLoad",
+                    "--meta", new File(dataFolder, "meta_mutations.txt").getAbsolutePath(),
+                    "--data", new File(dataFolder, "data_mutations_extended.txt").getAbsolutePath(),
+                    "--overwrite-existing",
+            }).run();
+
+            assertEquals("Mutations of the sample after upload " + upload, 3,
+                    getMutations(mutationGeneticProfile.getGeneticProfileId(), mutationDataSample.getInternalId()).size());
+        }
     }
 
 }
