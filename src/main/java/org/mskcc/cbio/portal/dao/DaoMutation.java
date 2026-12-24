@@ -211,11 +211,13 @@ public final class DaoMutation {
         } else {
             MultiKeyMap mutationEventKeywordCountMap = getMutationEventKeywordCountByGeneticProfileId(geneticProfileId); // mutation event keyword -> entrez id -> keyword count
             Map<Long, Integer> geneCountMap = getGeneCountByGeneticProfileId(geneticProfileId); // entrez id -> gene count
+            // the counts are of the whole profile, so they replace the counts of its earlier imports
+            deleteMutationCountByKeyword(geneticProfileId);
             MapIterator it = mutationEventKeywordCountMap.mapIterator();
             while (it.hasNext()) {
                 it.next();
                 MultiKey mk = (MultiKey) it.getKey();
-                String mutationEventKeyword = String.valueOf(mk.getKey(0));
+                String mutationEventKeyword = (String) mk.getKey(0); // null for mutations without a keyword
                 Long entrezGeneId = Long.valueOf(mk.getKey(1).toString());
                 String keywordCount = it.getValue().toString();
                 Integer geneCount = geneCountMap.get(entrezGeneId);
@@ -227,6 +229,26 @@ public final class DaoMutation {
                         Integer.toString(geneCount)
                 );
             }
+        }
+    }
+
+    /**
+     * Deletes the counts that earlier imports stored for the profile. Unlike clinical_sample (see
+     * createMutationCountClinicalData), this table is a plain MergeTree and OPTIMIZE is never run on it,
+     * so a DELETE right before the new counts are inserted does not affect them.
+     */
+    private static void deleteMutationCountByKeyword(int geneticProfileId) throws DaoException {
+        Connection con = null;
+        PreparedStatement pstmt = null;
+        try {
+            con = JdbcUtil.getDbConnection(DaoMutation.class);
+            pstmt = con.prepareStatement("DELETE FROM mutation_count_by_keyword WHERE genetic_profile_id = ?");
+            pstmt.setInt(1, geneticProfileId);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new DaoException(e);
+        } finally {
+            JdbcUtil.closeAll(DaoMutation.class, con, pstmt, null);
         }
     }
 
