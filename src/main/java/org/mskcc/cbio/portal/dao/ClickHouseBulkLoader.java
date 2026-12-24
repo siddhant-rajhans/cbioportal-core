@@ -115,11 +115,7 @@ public class ClickHouseBulkLoader {
 
     private String buildInsertStatement(List<String> columnNames) {
         final String columnsClause = columnNames.isEmpty() ? "" : " (" + String.join(",", columnNames) + ")";
-        // Replicated tables, such as those of ClickHouse Cloud, skip an insert that repeats a recent one, even if
-        // its rows were deleted in between. Each insert gets a token of its own, so that data can be deleted and
-        // imported again. The token is part of the statement, so a resent statement is still skipped.
-        return "INSERT INTO " + tableName + columnsClause
-            + " SETTINGS insert_deduplication_token = '" + java.util.UUID.randomUUID() + "' FORMAT TSVWithNames";
+        return "INSERT INTO " + tableName + columnsClause + " FORMAT TSVWithNames";
     }
 
     private List<String> resolveColumnNames(Connection con) throws SQLException, DaoException {
