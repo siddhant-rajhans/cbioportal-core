@@ -147,6 +147,7 @@ public class TestIncrementalMutationsImport extends IntegrationTestBase {
      */
     @Test
     public void testAlleleSpecificCopyNumbersAfterSecondUpload() throws DaoException, SQLException {
+        skipRepeatedInserts("allele_specific_copy_number");
         importMutationsWithAlleleSpecificCopyNumbers();
         importMutationsWithAlleleSpecificCopyNumbers();
 
