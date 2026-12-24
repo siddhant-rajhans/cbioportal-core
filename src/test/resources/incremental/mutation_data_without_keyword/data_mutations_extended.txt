@@ -1,0 +1,3 @@
+Hugo_Symbol	Entrez_Gene_Id	Center	NCBI_Build	Tumor_Sample_Barcode	Verification_Status	Validation_Status	Mutation_Status	Sequencer	Chromosome	Start_position	End_position	Variant_Classification	HGVSp_Short
+BRAF	673	broad.mit.edu	GRCh37	TCGA-A1-A0SD-01	Unknown	valid	Unknown	Illumina GAIIx	chr7	140453136	140453136	Missense_Mutation	V600E
+BRAF	673	broad.mit.edu	GRCh37	TCGA-A1-A0SE-01	Unknown	valid	Unknown	Illumina GAIIx	chr7	140477837	140477851	In_Frame_Del	N486_P490del
