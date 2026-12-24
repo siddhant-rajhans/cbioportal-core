@@ -31,6 +31,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.testcontainers.clickhouse.ClickHouseContainer;
 import org.testcontainers.containers.Container;
+import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
@@ -120,6 +121,11 @@ public abstract class IntegrationTestBase {
             .withUsername(DB_USER)
             .withPassword(DB_PASSWORD)
             .withEnv("CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT", "1")
+            // Like the replicated tables of ClickHouse Cloud, skip an insert that repeats a recent one.
+            // A plain MergeTree table does not do that by default.
+            .withCopyToContainer(Transferable.of("<clickhouse><merge_tree><non_replicated_deduplication_window>100"
+                + "</non_replicated_deduplication_window></merge_tree></clickhouse>"),
+                "/etc/clickhouse-server/config.d/insert_deduplication.xml")
             .withStartupTimeout(Duration.ofMinutes(5));
         clickhouse.start();
         applySchema(clickhouse, cgdsPath);
