@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -77,6 +78,17 @@ public abstract class IntegrationTestBase {
     @AfterClass
     public static void teardownTestDatabase() {
         stopContainer();
+    }
+
+    /**
+     * Lets ClickHouse skip an insert into the table that repeats a recent one. Replicated tables, such as those of
+     * ClickHouse Cloud, do this by default.
+     */
+    protected static void skipRepeatedInserts(String tableName) throws SQLException {
+        try (Connection connection = JdbcUtil.getDataSource().getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE " + tableName + " MODIFY SETTING non_replicated_deduplication_window = 100");
+        }
     }
 
     private static void startContainer() {
